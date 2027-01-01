@@ -160,6 +160,17 @@ function buttons(list){
   $('btn').replaceChildren(...list.map(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b}));
 }
 const say=(p,t)=>$('o'+p).textContent=t;
+const RN={3:'三',4:'四',5:'五',6:'六',7:'七',8:'八',9:'九',10:'十',11:'勾',12:'圈',13:'凯',14:'尖',15:'二',16:'小王',17:'大王'};
+function voice(t){if(muted||paused||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=1.15;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function playVoice(a,prev){const r=RN[a.r];let t;
+ if(a.t=='rocket')t='王炸';else if(a.t=='bomb')t='炸弹';
+ else if(a.t=='1')t=r;else if(a.t=='2')t='对'+r;else if(a.t=='3')t='三张'+r;
+ else if(a.t=='31')t='三带一';else if(a.t=='32')t='三带一对';
+ else if(a.t=='s')t='顺子';else if(a.t=='d')t='连对';
+ else if(a.t[0]=='p')t='飞机';else if(a.t=='41')t='四带二';else if(a.t=='42')t='四带两对';
+ else t='出牌';
+ if(prev&&a.t!='bomb'&&a.t!='rocket')t=Math.random()<.5?'大你':'压死';
+ voice(t)}
 
 // 点击或滑动选牌
 let drag=null;
@@ -198,11 +209,11 @@ async function start(){
       v=s>=10?3:s>=7?2:s>=5?1:0;
     }
     buttons([]);
-    if(v>base){base=v;best=p;say(p,v+'分')}else say(p,'不叫');
+    if(v>base){base=v;best=p;say(p,v+'分');voice(v+'分')}else{say(p,'不叫');voice('不叫')}
   }
   await sleep(700);
   if(best<0){say(0,'都不叫，重新发牌');await sleep(900);return start()}
-  lord=turn=best;banner('抢到地主！');sfx('win');H[lord].push(...kit);H[lord].sort((a,b)=>b.r-a.r);
+  lord=turn=best;banner('抢到地主！');voice('抢地主');sfx('win');H[lord].push(...kit);H[lord].sort((a,b)=>b.r-a.r);
   [0,1,2].forEach(p=>say(p,''));
   loop();
 }
@@ -219,13 +230,13 @@ async function loop(){
       last=analyze(m.map(c=>c.r));lastBy=turn;plays[turn]++;
       H[turn]=H[turn].filter(c=>!m.includes(c));
       [0,1,2].forEach(p=>say(p,''));
-      fx(last.t);
+      fx(last.t);playVoice(last,plays[turn]>1||lastBy!=turn);
       $('o'+turn).replaceChildren(...m.sort((a,b)=>b.r-a.r).map((c,i)=>{const d=face(c);if(turn&&m.length>6){d.style.marginRight='calc(var(--w)*-.58)'}d.style.animationDelay=i*.03+'s';return d}));
       if(last.t=='bomb'||last.t=='rocket'){
         mult*=2;
       }
       if(!H[turn].length)return end(turn);
-    }else{say(turn,'不出');sfx('pass')}
+    }else{say(turn,'不出');sfx('pass');voice(Math.random()<.5?'不要':'过')}
     turn=(turn+1)%3;
   }
 }
@@ -291,17 +302,25 @@ function sfx(k){
   else if(k=='lose')notes([392,349,311,262],.25);
 }
 // 欢快背景音乐
-const TUNE=[523,659,784,659,880,784,659,0,587,698,880,698,784,659,523,0];
+const TUNES=[
+[523,659,784,659,880,784,659,0,587,698,880,698,784,659,523,0],
+[440,523,659,523,587,659,784,659,523,440,392,440,523,0,0,0],
+[659,784,880,784,1047,880,784,659,587,659,784,587,523,0,0,0],
+[392,440,523,587,659,587,523,440,392,330,392,440,523,0,0,0],
+[784,659,587,659,523,587,659,784,880,784,659,587,523,0,0,0],
+[523,523,659,784,880,784,659,587,523,587,659,523,440,0,0,0]];
+let tune=0;
 setInterval(()=>{
-  const f=TUNE[beat%16];if(f)tone(f,.18,0,'triangle',.05);
+  const T=TUNES[tune%TUNES.length],f=T[beat%16];
+  if(f)tone(f,.18,0,'triangle',.05);
   if(beat%2==0)tone(beat%8<4?131:98,.2,0,'sine',.12);
-  beat++;
+  if(++beat%64==0)tune++;
 },230);
 function unlock(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(!paused)ac.resume()}
 addEventListener('pointerdown',unlock,true);
 function pause(v){paused=v;if(ac)v?ac.suspend():ac.resume()}
 document.addEventListener('visibilitychange',()=>pause(document.hidden));
-$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊';if(muted)speechSynthesis?.cancel()};
 
 // ---------- 牌型动画 ----------
 function sprite(text,css,frames,ms,delay=0){
